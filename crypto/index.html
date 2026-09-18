@@ -259,7 +259,8 @@
       <div id="pendingCollateralList"></div>
       <input id="manualAaveDebt" type="number" step="any" min="0" placeholder="Emprunté ($, optionnel — stable, pas besoin de prix live)" class="crypto-input">
       <input id="manualAaveHF" type="number" step="any" min="0" placeholder="Health factor (optionnel)" class="crypto-input">
-      <button class="primary-btn" onclick="addManualAave()">+ Enregistrer cette position Aave V4</button>
+      <button class="primary-btn" id="manualAaveSubmitBtn" onclick="addManualAave()">+ Enregistrer cette position Aave V4</button>
+      <button class="secondary-btn" id="manualAaveCancelEdit" style="display:none" onclick="cancelEditManualAave()">Annuler la modification</button>
       <div id="manualAaveList"></div>
       <div class="crypto-note">Aave V4 n'est pas encore lu automatiquement ici (architecture "hub-and-spoke" trop récente et unité de compte interne pas assez documentée pour être sûr des chiffres — un test on-chain est en cours plus bas). Renseigne ici les actifs déposés en collatéral (visibles sur pro.aave.com) : ils apparaîtront dans ta liste de jetons avec un badge "Aave V4" et leur valeur suivra le prix du marché. Le montant emprunté reste un chiffre fixe à mettre à jour toi-même. Tout reste privé, stocké uniquement dans ton navigateur.</div>
     </div>
@@ -345,6 +346,7 @@ function shortAddr(a) { return a.slice(0, 6) + '…' + a.slice(-4); }
 
 let cryptoState = Object.assign({ wallets: [], costBasis: {}, autoRefresh: true, ethplorerKey: '', lastData: {}, manualAave: [], hideDust: true, aaveAssetPrices: {} }, loadCrypto());
 let pendingCollateralAssets = [];
+let editingManualAaveId = null;
 
 // Symboles courants → identifiant CoinGecko, pour pouvoir prix un actif Aave saisi à la
 // main sans passer par un wallet. Pas dans la liste ? Le symbole en minuscule est tenté
@@ -848,7 +850,13 @@ function addManualAave() {
   const hfRaw = document.getElementById('manualAaveHF').value.trim();
   const hf = hfRaw ? parseFloat(hfRaw.replace(',', '.')) : null;
   if (isNaN(debt) || debt < 0) { alert('Montant "Emprunté" invalide.'); return; }
-  cryptoState.manualAave.push({ id: manualAaveId(), label, collateralAssets: pendingCollateralAssets.slice(), totalDebt: debt, healthFactor: hf, updatedAt: Date.now() });
+  if (editingManualAaveId) {
+    const m = cryptoState.manualAave.find(x => x.id === editingManualAaveId);
+    Object.assign(m, { label, collateralAssets: pendingCollateralAssets.slice(), totalDebt: debt, healthFactor: hf, updatedAt: Date.now() });
+    cancelEditManualAave();
+  } else {
+    cryptoState.manualAave.push({ id: manualAaveId(), label, collateralAssets: pendingCollateralAssets.slice(), totalDebt: debt, healthFactor: hf, updatedAt: Date.now() });
+  }
   saveCrypto(cryptoState);
   pendingCollateralAssets = [];
   document.getElementById('manualAaveLabel').value = '';
@@ -858,6 +866,33 @@ function addManualAave() {
   renderManualAaveList();
   renderAave();
   fetchAaveAssetPrices().then(() => { renderPortfolio(); renderAave(); });
+}
+
+function editManualAave(id) {
+  const m = cryptoState.manualAave.find(x => x.id === id);
+  if (!m) return;
+  editingManualAaveId = id;
+  document.getElementById('manualAaveLabel').value = m.label || '';
+  document.getElementById('manualAaveDebt').value = m.totalDebt || '';
+  document.getElementById('manualAaveHF').value = m.healthFactor ?? '';
+  pendingCollateralAssets = (m.collateralAssets || []).map(a => ({ symbol: a.symbol, quantity: a.quantity }));
+  renderPendingCollateralList();
+  const btn = document.getElementById('manualAaveSubmitBtn');
+  if (btn) btn.textContent = '✓ Mettre à jour cette position Aave V4';
+  document.getElementById('manualAaveCancelEdit').style.display = 'block';
+  document.getElementById('manualAaveLabel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function cancelEditManualAave() {
+  editingManualAaveId = null;
+  pendingCollateralAssets = [];
+  document.getElementById('manualAaveLabel').value = '';
+  document.getElementById('manualAaveDebt').value = '';
+  document.getElementById('manualAaveHF').value = '';
+  renderPendingCollateralList();
+  const btn = document.getElementById('manualAaveSubmitBtn');
+  if (btn) btn.textContent = '+ Enregistrer cette position Aave V4';
+  document.getElementById('manualAaveCancelEdit').style.display = 'none';
 }
 
 // Valeur du collatéral d'une position Aave manuelle, au prix du marché actuel.
@@ -907,7 +942,8 @@ function renderManualAaveList() {
     <div class="wallet-chip">
       <span class="wallet-chip-chain">${escapeHtml(m.label)}</span>
       <span class="wallet-chip-addr">net ${fmtUsd(manualAaveCollateralValue(m) - m.totalDebt)}</span>
-      <button class="wallet-chip-del" onclick="removeManualAave('${m.id}')">✕</button>
+      <button class="wallet-chip-del" onclick="editManualAave('${m.id}')" title="Modifier">✏️</button>
+      <button class="wallet-chip-del" onclick="removeManualAave('${m.id}')" title="Supprimer">✕</button>
     </div>
   `).join('');
 }
