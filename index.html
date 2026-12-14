@@ -330,7 +330,7 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 14px 10px 10px;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
     position: relative;
   }
   .chart-quota-line {
@@ -357,6 +357,23 @@
   .bar-fill.c-none  { background: var(--border); }
   .bar-top-val { font-family: 'DM Mono', monospace; font-size: 0.55rem; color: var(--muted); min-height: 10px; }
   .bar-bot-label { font-family: 'DM Mono', monospace; font-size: 0.52rem; color: var(--muted); margin-top: 4px; }
+
+  /* ── WEEKLY AVERAGES ── */
+  .week-avgs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .week-avg-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .week-avg-label { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); margin-bottom: 4px; }
+  .week-avg-val { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--accent); }
+  .week-avg-sub { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); margin-top: 2px; }
 
   /* ── GLOBAL STATS ── */
   .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
@@ -386,7 +403,26 @@
   }
   .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 16px; }
   .modal-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; margin-bottom: 8px; }
-  .modal-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+  .modal-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+  .export-period-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .export-period-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 0.68rem;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    -webkit-tap-highlight-color: transparent;
+    transition: all 0.1s;
+  }
+  .export-period-btn.active { background: var(--accent); color: #0f0f12; border-color: var(--accent); font-weight: 500; }
   .modal-csv {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -432,7 +468,7 @@
   <div class="header-row">
     <div>
       <div class="header-title">🍃 Suivi alcool</div>
-      <div class="header-sub">Billy · 37 ans · 79 kg · 1m80 · quota 300 kcal/j</div>
+      <div class="header-sub">Billy · 38 ans · 79 kg · 1m80 · quota 300 kcal/j</div>
     </div>
     <button class="export-btn" onclick="openExport()">📤 Export</button>
   </div>
@@ -509,6 +545,9 @@
     <div class="chart-bars" id="chartBars"></div>
   </div>
 
+  <!-- WEEKLY AVERAGES -->
+  <div class="week-avgs" id="weekAvgs"></div>
+
   <!-- GLOBAL STATS -->
   <div class="section-label">Stats globales</div>
   <div class="stats-grid" id="statsGrid"></div>
@@ -519,7 +558,13 @@
   <div class="modal-sheet">
     <div class="modal-handle"></div>
     <div class="modal-title">📋 Exporter mes données</div>
-    <div class="modal-sub">Copie ce texte et colle-le dans Claude pour analyser ta progression. Les données incluent toutes tes sessions.</div>
+    <div class="modal-sub">Copie ce texte et colle-le dans Claude pour analyser ta progression.</div>
+    <div class="export-period-row" id="exportPeriodRow">
+      <button class="export-period-btn" onclick="setExportPeriod(7,this)">7 jours</button>
+      <button class="export-period-btn active" onclick="setExportPeriod(14,this)">14 jours</button>
+      <button class="export-period-btn" onclick="setExportPeriod(30,this)">30 jours</button>
+      <button class="export-period-btn" onclick="setExportPeriod(0,this)">Tout</button>
+    </div>
     <div class="modal-csv" id="csvContent"></div>
     <div class="modal-btns">
       <button class="modal-copy-btn" onclick="copyCSV()">📋 Copier pour Claude</button>
@@ -530,12 +575,12 @@
 
 <script>
 // ── PROFIL ──────────────────────────────────────────────
-const PROFIL = { age: 37, poids: 79, taille: 180 };
+const PROFIL = { age: 38, poids: 79, taille: 180 };
 // BMR Mifflin-St Jeor homme : 10*poids + 6.25*taille - 5*age + 5
-const BMR = Math.round(10 * PROFIL.poids + 6.25 * PROFIL.taille - 5 * PROFIL.age + 5); // ~1838
-const TDEE = Math.round(BMR * 1.55); // activité modérée ~2850
-const CAL_DEFICIT_TARGET = 400; // kcal déficit visé/j pour perdre ~0.5kg/sem
-const QUOTA_ALCOOL = 300; // kcal alcool max/j pour rester dans l'objectif
+const BMR = Math.round(10 * PROFIL.poids + 6.25 * PROFIL.taille - 5 * PROFIL.age + 5);
+const TDEE = Math.round(BMR * 1.55); // activité modérée
+const CAL_DEFICIT_TARGET = 400;
+const QUOTA_ALCOOL = 300;
 
 // ── BOISSONS ────────────────────────────────────────────
 const DRINKS = [
@@ -557,6 +602,7 @@ const DRINKS = [
 const KEY = 'alcool_v2';
 let currentDate = todayKey();
 let chartMode = 'cal';
+let exportPeriod = 14;
 
 function todayKey() { return new Date().toISOString().slice(0,10); }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
@@ -595,10 +641,10 @@ function changeDay(d) {
 
 // ── COULEURS basées sur calories ─────────────────────────
 function calColor(cal) {
-  if (cal === 0)             return 'c-zero';
-  if (cal <= QUOTA_ALCOOL * 0.5) return 'c-low';   // ≤150 kcal
-  if (cal <= QUOTA_ALCOOL)       return 'c-mid';   // ≤300 kcal
-  return 'c-high';                                   // >300 kcal
+  if (cal === 0)                   return 'c-zero';
+  if (cal <= QUOTA_ALCOOL * 0.5)   return 'c-low';
+  if (cal <= QUOTA_ALCOOL)         return 'c-mid';
+  return 'c-high';
 }
 
 function calColorHex(cal) {
@@ -612,7 +658,7 @@ function getReco(cal, verres) {
   if (cal === 0)
     return { level:'good', title:'✅ Journée sans alcool', text:`Zéro calorie alcool — ton métabolisme peut brûler les graisses à plein régime ce soir. Sur ta baseline de 6 verres/j, tu économises ~900 kcal.` };
   if (cal <= 150)
-    return { level:'good', title:'👍 Très modéré (${cal} kcal)'.replace('${cal}',cal), text:`Tu es à ${Math.round(cal/QUOTA_ALCOOL*100)}% de ton quota. Il te reste ${remaining} kcal d'alcool possible sans dépasser l'objectif perte de poids.` };
+    return { level:'good', title:`👍 Très modéré (${cal} kcal)`, text:`Tu es à ${Math.round(cal/QUOTA_ALCOOL*100)}% de ton quota. Il te reste ${remaining} kcal d'alcool possible sans dépasser l'objectif perte de poids.` };
   if (cal <= QUOTA_ALCOOL)
     return { level:'warn', title:`⚠️ Dans la limite (${cal} kcal)`, text:`Tu atteins ${Math.round(cal/QUOTA_ALCOOL*100)}% de ton quota journalier. L'alcool bloque la lipolyse pendant ~24h — si tu t'arrêtes maintenant, l'impact reste limité.` };
   if (cal <= QUOTA_ALCOOL * 1.5)
@@ -628,6 +674,7 @@ function render() {
   renderDrinks();
   renderLog();
   renderChart();
+  renderWeekAvgs();
   renderStats();
 }
 
@@ -746,18 +793,16 @@ function renderChart() {
   const maxV = Math.max(...vals, chartMode === 'cal' ? QUOTA_ALCOOL : 6);
   const chartH = 100;
 
-  // quota line position
   const quotaVal = chartMode === 'cal' ? QUOTA_ALCOOL : 2;
   const quotaPct = quotaVal / maxV;
   const lineBottom = Math.round(quotaPct * chartH);
 
   const wrap = document.getElementById('chartWrap');
-  // remove old line
   const old = wrap.querySelector('.chart-quota-line');
   if (old) old.remove();
   const line = document.createElement('div');
   line.className = 'chart-quota-line';
-  line.style.bottom = (lineBottom + 10) + 'px'; // +10 for padding
+  line.style.bottom = (lineBottom + 10) + 'px';
   line.title = chartMode === 'cal' ? 'Quota 300 kcal' : 'Cible 2 verres';
   wrap.appendChild(line);
 
@@ -781,30 +826,116 @@ function setChart(mode, el) {
   renderChart();
 }
 
+// ── MOYENNES PAR SEMAINE ─────────────────────────────────
+function getWeekRange(weeksAgo) {
+  // retourne les 7 jours de la semaine (lun-dim) il y a weeksAgo semaines
+  const today = new Date();
+  const dow = (today.getDay() + 6) % 7; // lundi=0
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - dow - weeksAgo * 7);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const k = d.toISOString().slice(0,10);
+    if (k <= todayKey()) days.push(k);
+  }
+  return days;
+}
+
+function renderWeekAvgs() {
+  const data = load();
+  const today = todayKey();
+
+  function weekStats(keys) {
+    let totCal = 0, zeros = 0, logged = 0;
+    keys.forEach(k => {
+      if (k > today) return;
+      logged++;
+      const entries = (data[k]||{}).entries||[];
+      const cal = entries.reduce((s,e)=>s+e.cal,0);
+      totCal += cal;
+      if (!data[k] || entries.length === 0) zeros++;
+    });
+    return { avgCal: logged > 0 ? Math.round(totCal/logged) : 0, zeros, logged };
+  }
+
+  const curKeys = getWeekRange(0);
+  const prevKeys = getWeekRange(1);
+  const cur = weekStats(curKeys);
+  const prev = weekStats(prevKeys);
+
+  document.getElementById('weekAvgs').innerHTML = `
+    <div class="week-avg-card">
+      <div class="week-avg-label">Semaine courante</div>
+      <div class="week-avg-val">${cur.avgCal} kcal/j</div>
+      <div class="week-avg-sub">${cur.zeros} jour${cur.zeros>1?'s':''} zéro · ${cur.logged} j loggés</div>
+    </div>
+    <div class="week-avg-card">
+      <div class="week-avg-label">Semaine précédente</div>
+      <div class="week-avg-val">${prev.avgCal} kcal/j</div>
+      <div class="week-avg-sub">${prev.zeros} jour${prev.zeros>1?'s':''} zéro · ${prev.logged} j loggés</div>
+    </div>
+  `;
+}
+
+// ── STATS GLOBALES ───────────────────────────────────────
 function renderStats() {
   const data = load();
-  const keys = Object.keys(data).sort();
+  const today = todayKey();
+  const keys = Object.keys(data).sort().filter(k => k <= today);
   if (keys.length === 0) {
     document.getElementById('statsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:0.78rem;padding:16px">Aucune donnée encore.</div>';
     return;
   }
-  let totCal=0, totV=0, zeroDays=0;
+
+  let totCal=0, totV=0;
   keys.forEach(k => {
     const e = data[k].entries||[];
     totCal += e.reduce((s,x)=>s+x.cal,0);
     totV += e.length;
-    if (e.length===0) zeroDays++;
   });
   const n = keys.length;
   const avgCal = Math.round(totCal/n);
   const avgV = (totV/n).toFixed(1);
-  const baseline = 900; // 6 verres mix ~150 kcal moy
+  const baseline = 900;
   const econoCal = Math.max(0, Math.round(n * baseline - totCal));
   const ecoKg = (econoCal/7700).toFixed(2);
   const daysUnderQuota = keys.filter(k => {
     const e = data[k].entries||[];
     return e.reduce((s,x)=>s+x.cal,0) <= QUOTA_ALCOOL;
   }).length;
+
+  // Jours zéro : jours loggés avec 0 consommation ou sans entrée (passés, hors aujourd'hui si rien saisi)
+  let totalZero = 0;
+  keys.forEach(k => {
+    if (k === today) return; // exclure aujourd'hui si rien saisi encore
+    const e = data[k]?.entries||[];
+    if (e.length === 0) totalZero++;
+  });
+  // ajouter aujourd'hui si loggé et zéro
+  const todayEntries = (data[today]||{}).entries||[];
+  if (data[today] && todayEntries.length === 0) totalZero++;
+
+  // Jours zéro sur les 14 derniers jours (hors aujourd'hui si rien saisi)
+  let zero14 = 0;
+  for (let i = 1; i <= 14; i++) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const k = d.toISOString().slice(0,10);
+    const e = (data[k]||{}).entries||[];
+    if (!data[k] || e.length === 0) zero14++;
+  }
+
+  // Série en cours : jours zéro consécutifs en remontant depuis hier
+  let streak = 0;
+  for (let i = 1; ; i++) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const k = d.toISOString().slice(0,10);
+    const e = (data[k]||{}).entries||[];
+    if (!data[k] || e.length === 0) { streak++; }
+    else break;
+    if (i > 365) break;
+  }
 
   document.getElementById('statsGrid').innerHTML = `
     <div class="stat-card">
@@ -827,16 +958,36 @@ function renderStats() {
       <div class="stat-label">éco. vs baseline 6v/j</div>
       <div class="stat-sub">${econoCal} kcal économisées</div>
     </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--good)">${totalZero}</div>
+      <div class="stat-label">jours zéro (total)</div>
+      <div class="stat-sub">${zero14} sur les 14 derniers j</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--accent)">${streak}</div>
+      <div class="stat-label">série en cours</div>
+      <div class="stat-sub">jours zéro consécutifs</div>
+    </div>
   `;
 }
 
 // ── EXPORT CSV ───────────────────────────────────────────
-function buildCSV() {
+function buildCSV(days) {
   const data = load();
-  const keys = Object.keys(data).sort();
-  if (keys.length === 0) return 'Aucune donnée.';
+  let keys = Object.keys(data).sort();
+  if (days > 0) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
+    const cutoffKey = cutoff.toISOString().slice(0,10);
+    keys = keys.filter(k => k >= cutoffKey);
+  }
+  if (keys.length === 0) return 'Aucune donnée pour cette période.';
 
-  let lines = [`SUIVI ALCOOL — Billy (37 ans, 79kg, 1m80) — export ${new Date().toLocaleDateString('fr-FR')}`,'','Date,Total_kcal,Nb_verres,Unités,Détail'];
+  let lines = [
+    `SUIVI ALCOOL — Billy (${PROFIL.age} ans, ${PROFIL.poids}kg, ${PROFIL.taille/100}m80) — export ${new Date().toLocaleDateString('fr-FR')}`,
+    '',
+    'Date,Total_kcal,Nb_verres,Unités,Détail'
+  ];
   keys.forEach(k => {
     const entries = data[k].entries||[];
     const totCal = entries.reduce((s,e)=>s+e.cal,0);
@@ -852,9 +1003,15 @@ function buildCSV() {
   return lines.join('\n');
 }
 
+function setExportPeriod(days, el) {
+  exportPeriod = days;
+  document.querySelectorAll('.export-period-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('csvContent').textContent = buildCSV(days);
+}
+
 function openExport() {
-  const csv = buildCSV();
-  document.getElementById('csvContent').textContent = csv;
+  document.getElementById('csvContent').textContent = buildCSV(exportPeriod);
   document.getElementById('exportModal').classList.add('open');
 }
 
@@ -873,7 +1030,6 @@ function copyCSV() {
     btn.textContent = '✅ Copié !';
     setTimeout(() => { btn.textContent = '📋 Copier pour Claude'; }, 2000);
   }).catch(() => {
-    // fallback
     const el = document.getElementById('csvContent');
     const range = document.createRange();
     range.selectNode(el);
