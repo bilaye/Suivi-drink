@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f12">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Suivi Crypto</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f12;
+    --surface: #18181f;
+    --surface2: #1f1f28;
+    --border: #2a2a35;
+    --accent: #c8f542;
+    --accent-dim: #7fa318;
+    --danger: #ff5c5c;
+    --warn: #ffaa33;
+    --text: #e8e8f0;
+    --muted: #60607a;
+    --good: #3df5a0;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: env(safe-area-inset-top, 12px) 20px 12px;
+  }
+  .header-row { display: flex; align-items: center; justify-content: space-between; }
+  .header-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--accent); letter-spacing: -0.02em; }
+  .header-sub { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
+  .refresh-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.7rem;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .refresh-btn:active { background: var(--surface2); color: var(--accent); border-color: var(--accent); }
+
+  main { padding: 16px; max-width: 480px; margin: 0 auto; padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 16px); }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin: 14px 0 8px;
+  }
+  .section-label:first-of-type { margin-top: 0; }
+
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  .log-list { margin-bottom: 14px; }
+  .log-empty { text-align: center; padding: 16px; color: var(--muted); font-size: 0.78rem; font-style: italic; }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .stat-val { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 800; color: var(--accent); overflow-wrap: break-word; word-break: break-all; }
+  .stat-label { font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
+  .stat-sub { font-size: 0.6rem; color: var(--muted); margin-top: 4px; font-family: 'DM Mono', monospace; opacity: 0.7; }
+  .aave-block { margin-bottom: 10px; }
+  .aave-block-title { font-family: 'DM Mono', monospace; font-size: 0.63rem; color: var(--muted); margin-bottom: 6px; }
+
+  /* ── GAUGE-STYLE CARDS ── */
+  .gauge-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+  .gauge-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .gauge-val { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; line-height: 1; transition: color 0.3s; }
+  .gauge-val-sub { font-family: 'DM Mono', monospace; font-size: 0.72rem; margin-top: 6px; line-height: 1.5; }
+  .gauge-val-sub.good { color: var(--good); }
+  .gauge-val-sub.danger { color: var(--danger); }
+  .gauge-val-sub.muted { color: var(--muted); }
+  .gauge-val-sub-lg { font-family: 'Syne', sans-serif; font-size: 1.15rem; font-weight: 800; margin-top: 8px; }
+  .gauge-val-sub-lg.good { color: var(--good); }
+  .gauge-val-sub-lg.danger { color: var(--danger); }
+
+  /* ── FORM ── */
+  .crypto-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+  }
+  .crypto-input:focus { outline: none; border-color: var(--accent); }
+  select.crypto-input { -webkit-appearance: none; appearance: none; }
+  .crypto-note { font-size: 0.62rem; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  .primary-btn {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    color: #0f0f12;
+    border-radius: 10px;
+    padding: 12px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+  }
+  .primary-btn:active { opacity: 0.85; }
+  .secondary-btn {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 11px;
+    font-weight: 500;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+  }
+  .secondary-btn:active { border-color: var(--accent); color: var(--accent); }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  /* ── WALLET CHIPS ── */
+  .wallet-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+  }
+  .wallet-chip-chain { color: var(--accent); font-weight: 600; flex-shrink: 0; }
+  .wallet-chip-addr { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wallet-chip-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.85rem; padding: 2px 6px; flex-shrink: 0; }
+  .wallet-chip-del:active { color: var(--danger); }
+
+  /* ── TOKEN LIST (style "MetaMask") ── */
+  .token-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .token-row:last-child { border-bottom: none; }
+  .token-icon-wrap { position: relative; width: 36px; height: 36px; flex-shrink: 0; }
+  .token-icon {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.8rem; color: var(--accent);
+    overflow: hidden;
+  }
+  .token-icon img { width: 100%; height: 100%; object-fit: cover; }
+  .token-chain-badge {
+    position: absolute; bottom: -2px; right: -2px;
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--surface);
+  }
+  .token-main { flex: 1; min-width: 0; }
+  .token-name-row { display: flex; align-items: center; gap: 5px; }
+  .token-symbol { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.83rem; }
+  .token-chain-label { font-family: 'DM Mono', monospace; font-size: 0.56rem; color: var(--muted); background: var(--surface2); border-radius: 5px; padding: 1px 5px; flex-shrink: 0; }
+  .token-price-row { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .token-diff { margin-left: 4px; }
+  .token-diff.good { color: var(--good); }
+  .token-diff.danger { color: var(--danger); }
+  .token-vals { text-align: right; flex-shrink: 0; }
+  .token-value { font-family: 'DM Mono', monospace; font-size: 0.8rem; font-weight: 500; }
+  .token-qty { font-family: 'DM Mono', monospace; font-size: 0.63rem; color: var(--muted); margin-top: 2px; }
+  .token-pl { font-family: 'DM Mono', monospace; font-size: 0.63rem; margin-top: 2px; cursor: pointer; }
+  .token-pl.good { color: var(--good); }
+  .token-pl.danger { color: var(--danger); }
+  .token-pl-set { font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); cursor: pointer; text-decoration: underline dotted; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div>
+      <div class="header-title">🪙 Suivi Crypto</div>
+      <div class="header-sub">Billy · positions en direct</div>
+    </div>
+    <button class="refresh-btn" onclick="refreshCrypto()">🔄 Actualiser</button>
+  </div>
+</header>
+
+<main>
+  <!-- WALLET SETTINGS -->
+  <div class="section-label" style="margin-top:0">Ajouter un wallet</div>
+  <div class="gauge-card">
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <input id="newWalletAddress" type="text" placeholder="0x… (adresse wallet publique, lecture seule)" class="crypto-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <select id="newWalletChain" class="crypto-input">
+        <option value="ethereum">Ethereum</option>
+        <option value="base">Base</option>
+        <option value="solana">Solana</option>
+      </select>
+      <button class="primary-btn" onclick="addWallet()">+ Ajouter ce wallet</button>
+      <div id="walletsListRow"></div>
+      <input id="etherscanKeyInput" type="text" placeholder="Clé API Etherscan (requise pour Ethereum — gratuite sur etherscan.io)" class="crypto-input" autocomplete="off">
+      <label class="check-row">
+        <input type="checkbox" id="autoRefreshToggle" onchange="toggleAutoRefresh()"> auto-refresh 60s
+      </label>
+      <div id="cryptoStatus" style="font-family:'DM Mono',monospace; font-size:0.65rem; color:var(--muted);"></div>
+      <div class="crypto-note">Lecture seule — aucune clé privée n'est jamais demandée. Détection de tokens sur Ethereum (via Etherscan, nécessite ta clé API gratuite ci-dessus), Base (via Blockscout, sans clé) et Solana (SOL + jetons SPL).</div>
+    </div>
+  </div>
+
+  <!-- PORTFOLIO SUMMARY -->
+  <div class="section-label">Portefeuille (tous wallets)</div>
+  <div class="gauge-card">
+    <div class="gauge-header">
+      <div>
+        <div class="gauge-val" id="portfolioValue">$0</div>
+        <div style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);margin-top:2px">valeur totale des tokens détectés</div>
+      </div>
+    </div>
+    <div id="portfolioPL" class="gauge-val-sub muted">Ajoute un wallet pour commencer.</div>
+  </div>
+
+  <label class="check-row" style="margin-bottom:8px">
+    <input type="checkbox" id="hideDustToggle" onchange="toggleHideDust()"> masquer les tokens de moins de 1 $
+  </label>
+  <div class="log-list" id="tokenList"><div class="log-empty">Aucun wallet suivi pour l'instant.</div></div>
+
+  <div class="divider"></div>
+
+  <!-- AAVE V4 -->
+  <div class="section-label" style="margin-top:0">Aave V4</div>
+  <div class="gauge-card">
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <input id="aaveLabel" type="text" placeholder="Repère (ex : Aave V4 — Main)" class="crypto-input">
+      <select id="aaveSourceWallet" class="crypto-input">
+        <option value="">Aucun wallet lié (saisie 100% manuelle)</option>
+      </select>
+      <div class="crypto-note" style="margin-top:0">Actifs en collatéral (prix mis à jour automatiquement) :</div>
+      <div style="display:flex; gap:8px;">
+        <input id="collateralAssetSymbol" type="text" placeholder="Symbole (ex : WBTC)" class="crypto-input" style="flex:1">
+        <input id="collateralAssetQty" type="number" step="any" min="0" placeholder="Quantité" class="crypto-input" style="flex:1">
+      </div>
+      <button class="secondary-btn" onclick="addPendingCollateralAsset()">+ Ajouter cet actif à la liste</button>
+      <div id="pendingCollateralList"></div>
+      <input id="aaveDebt" type="number" step="any" min="0" placeholder="Emprunté ($, optionnel — ignoré si wallet lié)" class="crypto-input">
+      <input id="aaveHF" type="number" step="any" min="0" placeholder="Health factor (optionnel — ignoré si wallet lié)" class="crypto-input">
+      <button class="primary-btn" onclick="addManualAave()">+ Enregistrer cette position Aave V4</button>
+      <div id="manualAaveList"></div>
+      <div class="crypto-note">Si tu lies un wallet Ethereum déjà ajouté ci-dessus, le montant emprunté et le health factor sont ensuite lus automatiquement on-chain (contrat "Main Spoke" Aave V4) — rien à remettre à jour. Sinon les valeurs saisies ici restent fixes. Les quantités en collatéral suivent toujours le prix du marché. Tout reste privé, stocké uniquement dans ton navigateur — rien n'est codé en dur dans le code source.</div>
+    </div>
+  </div>
+  <div id="aaveCard"><div class="log-empty">Aucune position Aave ajoutée pour l'instant.</div></div>
+
+  <div class="divider"></div>
+
+  <!-- JETONS AJOUTÉS MANUELLEMENT (chaînes non supportées : BNB, etc.) -->
+  <div class="section-label" style="margin-top:0">Jeton manuel (chaîne non supportée)</div>
+  <div class="gauge-card">
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div style="display:flex; gap:8px;">
+        <input id="manualTokenSymbol" type="text" placeholder="Symbole (ex : DOGE)" class="crypto-input" style="flex:1">
+        <input id="manualTokenQty" type="number" step="any" min="0" placeholder="Quantité" class="crypto-input" style="flex:1">
+      </div>
+      <input id="manualTokenLabel" type="text" placeholder="Chaîne (ex : BNB Chain) — optionnel" class="crypto-input">
+      <button class="primary-btn" onclick="addManualToken()">+ Ajouter ce jeton</button>
+      <div id="manualTokensList"></div>
+      <div class="crypto-note">Pour les jetons sur une chaîne non suivie automatiquement (BNB Chain, etc.). Prix mis à jour automatiquement via CoinGecko, comme le reste du portefeuille — la quantité, elle, reste fixe jusqu'à ce que tu la corriges ici. Apparaît dans "Portefeuille" ci-dessus avec un badge dédié.</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- GRAND TOTAL -->
+  <div class="gauge-card" style="text-align:center">
+    <div style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);">valeur totale (tous wallets + net Aave)</div>
+    <div class="gauge-val" id="grandTotal" style="margin-top:4px">$0</div>
+    <div id="grandTotalPL" class="gauge-val-sub-lg"></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+// ── STORAGE ──────────────────────────────────────────────
+const CRYPTO_KEY = 'crypto_v1';
+
+// Sources de détection automatique des tokens détenus, par chaîne. Etherscan V2 (clé
+// personnelle) pour Ethereum, Blockscout pour Base (confirmé fonctionnel en usage réel,
+// gratuit, sans clé), RPC direct pour Solana. Gnosis a été retiré : son instance Blockscout
+// bloque les appels navigateur (CORS, confirmé par un "Failed to fetch" en usage réel).
+// Polygon/Arbitrum/Optimism/BNB Chain/Base via Etherscan : testé, le tier gratuit Etherscan
+// V2 bloque tout sauf Ethereum ("Free API access is not supported for this chain") — Base
+// reste donc sur Blockscout, qui fonctionne très bien sans rien payer.
+const PORTFOLIO_SOURCES = {
+  ethereum: { type: 'etherscan' },
+  base:     { type: 'blockscout', base: 'https://base.blockscout.com', native: 'ETH' },
+  solana:   { type: 'solana' },
+};
+// L'endpoint officiel api.mainnet-beta.solana.com renvoie un 403 sur les requêtes
+// venant du navigateur (il n'est pas prévu pour ça) : on passe par PublicNode.
+const SOLANA_RPCS = ['https://solana-rpc.publicnode.com', 'https://rpc.solanatracker.io/public'];
+
+// Icônes : une seule table symbole → logo (CDN public jsDelivr sur le dépôt
+// spothq/cryptocurrency-icons, indexé par ticker plutôt que par adresse de contrat par
+// chaîne). Volontairement statique et appliquée à l'identique quelle que soit la source
+// de la ligne (wallet, Aave, jeton manuel) — les tentatives précédentes construisaient
+// l'URL différemment selon le chemin de code (adresse de contrat, endpoint par chaîne),
+// ce qui produisait des résultats incohérents en usage réel sans qu'on comprenne
+// pourquoi. Complète cette table au besoin plutôt que de deviner un nouveau mécanisme.
+function tickerIcon(ticker) {
+  return `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/32/color/${ticker}.png`;
+}
+const MANUAL_ICON_BY_SYMBOL = {
+  ETH: tickerIcon('eth'), WETH: tickerIcon('eth'), WBTC: tickerIcon('btc'), BTC: tickerIcon('btc'),
+  SOL: tickerIcon('sol'), LINK: tickerIcon('link'), DOGE: tickerIcon('doge'),
+  USDC: tickerIcon('usdc'), USDT: tickerIcon('usdt'), DAI: tickerIcon('dai'), AAVE: tickerIcon('aave'),
+  MATIC: tickerIcon('matic'), BNB: tickerIcon('bnb'),
+  // Essai sans garantie : spothq/cryptocurrency-icons n'est plus tenu à jour depuis
+  // un moment, ONDO (token 2024) risque de ne pas y être — repli sur les initiales
+  // dans ce cas, pas de casse possible.
+  ONDO: tickerIcon('ondo'),
+};
+function iconForSymbol(symbol) {
+  return MANUAL_ICON_BY_SYMBOL[(symbol || '').toUpperCase()] || null;
+}
+
+// Second recours quand spothq n'a pas le ticker (ex : tokens récents comme ONDO) : la
+// CDN publique d'images de CoinMarketCap, indexée par leur identifiant numérique interne
+// (pas par symbole). Cette CDN est celle que CMC sert eux-mêmes pour être intégrée sur
+// des sites tiers (leurs propres widgets l'utilisent), donc pas de souci d'intégration.
+function cmcIcon(cmcId) {
+  return `https://s2.coinmarketcap.com/static/img/coins/64x64/${cmcId}.png`;
+}
+const CMC_ID_BY_SYMBOL = {
+  BTC: 1, ETH: 1027, USDT: 825, BNB: 1839, SOL: 5426, USDC: 3408, DOGE: 74,
+  LINK: 1975, MATIC: 3890, DAI: 4943, AAVE: 7278, WBTC: 3717, WETH: 2396,
+  ONDO: 21159,
+};
+function fallbackIconForSymbol(symbol) {
+  const id = CMC_ID_BY_SYMBOL[(symbol || '').toUpperCase()];
+  return id ? cmcIcon(id) : null;
+}
+function handleIconError(img) {
+  const fb = img.dataset.fallback;
+  if (fb && img.src !== fb) { img.src = fb; return; }
+  if (img.parentElement) img.parentElement.textContent = img.dataset.initials || '?';
+}
+
+const CHAIN_COLORS = { ethereum: '#627EEA', base: '#0052FF', solana: '#9945FF', aavev4: '#B6509E', manual: '#8a8a9e' };
+const CHAIN_NAMES = { ethereum: 'Ethereum', base: 'Base', solana: 'Solana', aavev4: 'Aave V4', manual: 'Manuel' };
+
+function loadCrypto() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(CRYPTO_KEY)) || {}; } catch { d = {}; }
+  // migration depuis l'ancien format (un seul wallet global)
+  if (d.wallet && !d.wallets) {
+    d.wallets = [{ id: walletId(), address: d.wallet, chain: d.aaveChain || 'ethereum' }];
+    if (d.costBasis) {
+      const migrated = {};
+      Object.keys(d.costBasis).forEach(sym => { migrated[`ethereum:${sym}`] = d.costBasis[sym]; });
+      d.costBasis = migrated;
+    }
+  }
+  return d;
+}
+function saveCrypto(d) { localStorage.setItem(CRYPTO_KEY, JSON.stringify(d)); }
+function walletId() { return 'w_' + Math.random().toString(36).slice(2, 9); }
+function shortAddr(a) { return a.slice(0, 6) + '…' + a.slice(-4); }
+
+let cryptoState = Object.assign({ wallets: [], costBasis: {}, autoRefresh: true, etherscanKey: '', lastData: {}, manualAave: [], manualTokens: [], hideDust: true, aaveAssetPrices: {} }, loadCrypto());
+
+// Symboles courants → identifiant CoinGecko, pour pouvoir prix un actif Aave saisi à la
+// main sans passer par un wallet. Pas dans la liste ? Le symbole en minuscule est tenté
+// tel quel (marche pour pas mal de tickers), sinon le prix reste à 0 (affiché, pas caché).
+const SYMBOL_TO_COINGECKO_ID = {
+  WBTC: 'wrapped-bitcoin', BTC: 'bitcoin', ETH: 'ethereum', WETH: 'weth',
+  USDC: 'usd-coin', USDT: 'tether', DAI: 'dai', AAVE: 'aave', SOL: 'solana', DOGE: 'dogecoin', BNB: 'binancecoin',
+  LINK: 'chainlink', MATIC: 'matic-network', WSTETH: 'wrapped-steth', STETH: 'staked-ether',
+};
+let cryptoTimer = null;
+
+function isValidAddress(a, chain) {
+  if (chain === 'solana') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
+  return /^0x[a-fA-F0-9]{40}$/.test(a);
+}
+function renderSettings() {
+  document.getElementById('etherscanKeyInput').value = cryptoState.etherscanKey || '';
+  document.getElementById('autoRefreshToggle').checked = cryptoState.autoRefresh !== false;
+  document.getElementById('hideDustToggle').checked = cryptoState.hideDust !== false;
+  renderWalletsList();
+  renderManualAaveList();
+  renderManualTokensList();
+  renderPortfolio();
+  renderAave();
+}
+
+function renderWalletsList() {
+  const el = document.getElementById('walletsListRow');
+  el.innerHTML = cryptoState.wallets.length ? cryptoState.wallets.map(w => `
+    <div class="wallet-chip">
+      <span class="wallet-chip-chain">${CHAIN_NAMES[w.chain] || w.chain}</span>
+      <span class="wallet-chip-addr">${shortAddr(w.address)}</span>
+      <button class="wallet-chip-del" onclick="removeWallet('${w.id}')">✕</button>
+    </div>
+  `).join('') : '';
+  renderAaveSourceWalletOptions();
+}
+
+function addWallet() {
+  const addr = document.getElementById('newWalletAddress').value.trim();
+  const chain = document.getElementById('newWalletChain').value;
+  if (!isValidAddress(addr, chain)) {
+    alert(chain === 'solana'
+      ? "Adresse invalide. Une adresse Solana est une chaîne d'environ 32 à 44 caractères (lettres et chiffres, pas de 0x)."
+      : "Adresse invalide. Format attendu : 0x suivi de 40 caractères hexadécimaux.");
+    return;
+  }
+  if (cryptoState.wallets.some(w => w.address.toLowerCase() === addr.toLowerCase() && w.chain === chain)) {
+    alert('Ce wallet est déjà suivi sur cette chaîne.'); return;
+  }
+  cryptoState.wallets.push({ id: walletId(), address: addr, chain });
+  seedAaveIfPossible();
+  saveCrypto(cryptoState);
+  document.getElementById('newWalletAddress').value = '';
+  renderWalletsList();
+  renderManualAaveList();
+  renderAave();
+  refreshCrypto();
+  startAutoRefresh();
+}
+
+
+function removeWallet(id) {
+  cryptoState.wallets = cryptoState.wallets.filter(w => w.id !== id);
+  delete cryptoState.lastData[id];
+  saveCrypto(cryptoState);
+  renderWalletsList();
+  renderPortfolio();
+  renderAave();
+  startAutoRefresh();
+}
+
+document.getElementById('newWalletChain').addEventListener('change', e => {
+  document.getElementById('newWalletAddress').placeholder = e.target.value === 'solana'
+    ? 'Adresse Solana (base58, ~32-44 caractères)'
+    : '0x… (adresse wallet publique, lecture seule)';
+});
+
+function saveEtherscanKey() {
+  cryptoState.etherscanKey = document.getElementById('etherscanKeyInput').value.trim();
+  saveCrypto(cryptoState);
+}
+document.getElementById('etherscanKeyInput').addEventListener('change', saveEtherscanKey);
+
+function toggleAutoRefresh() {
+  cryptoState.autoRefresh = document.getElementById('autoRefreshToggle').checked;
+  saveCrypto(cryptoState);
+  startAutoRefresh();
+}
+
+function toggleHideDust() {
+  cryptoState.hideDust = document.getElementById('hideDustToggle').checked;
+  saveCrypto(cryptoState);
+  renderPortfolio();
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  if (cryptoState.autoRefresh !== false && cryptoState.wallets.length) {
+    cryptoTimer = setInterval(refreshCrypto, 60000);
+  }
+}
+function stopAutoRefresh() { if (cryptoTimer) { clearInterval(cryptoTimer); cryptoTimer = null; } }
+
+function setStatus(txt) {
+  const el = document.getElementById('cryptoStatus');
+  if (el) el.textContent = txt;
+}
+
+async function refreshCrypto() {
+  const hasAaveAssets = cryptoState.manualAave.some(m => (m.collateralAssets || []).length);
+  if (!cryptoState.wallets.length && !hasAaveAssets) { setStatus('Ajoute un wallet pour commencer.'); return; }
+  setStatus('⏳ Actualisation…');
+  const [results, , aaveErrors] = await Promise.all([
+    Promise.all(cryptoState.wallets.map(refreshWallet)),
+    fetchAaveAssetPrices().catch(() => {}),
+    refreshOnchainAavePositions(),
+  ]);
+  const errors = results.flat().concat(aaveErrors);
+  saveCrypto(cryptoState);
+  renderPortfolio();
+  renderAave();
+  renderManualAaveList();
+  const now = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  setStatus(errors.length ? `⚠️ ${errors.join(' · ')}` : `✅ mis à jour à ${now}`);
+}
+
+// Pour toute position Aave V4 liée à un wallet Ethereum déjà listé (sourceAddress),
+// lit le montant emprunté et le health factor directement on-chain — plus besoin de
+// les saisir/mettre à jour à la main.
+async function refreshOnchainAavePositions() {
+  const errs = [];
+  for (const m of cryptoState.manualAave) {
+    if (!m.sourceAddress) continue;
+    try {
+      const pos = await fetchAaveV4Position(m.sourceAddress);
+      m.totalDebt = pos.borrowUsd;
+      m.healthFactor = pos.borrowCount > 0 ? pos.healthFactor : null;
+      m.onchainUpdatedAt = Date.now();
+    } catch (e) {
+      errs.push(`Aave V4 on-chain (${shortAddr(m.sourceAddress)}) : ${e.message}`);
+    }
+  }
+  return errs;
+}
+
+async function refreshWallet(w) {
+  const prev = cryptoState.lastData[w.id] || { tokens: [] };
+  const errs = [];
+  try {
+    const r = await fetchWalletPortfolio(w);
+    prev.tokens = r.tokens;
+    prev.tokensUnsupported = !!r.unsupported;
+    // Erreur partielle (ex : solde natif Solana récupéré mais pas les jetons SPL) :
+    // on la signale sans perdre les tokens qui, eux, ont bien été récupérés.
+    if (r.partialError) errs.push(`tokens ${CHAIN_NAMES[w.chain] || w.chain} ${shortAddr(w.address)} : ${r.partialError}`);
+  } catch (e) {
+    errs.push(`tokens ${CHAIN_NAMES[w.chain] || w.chain} ${shortAddr(w.address)} : ${e.message}`);
+  }
+  cryptoState.lastData[w.id] = prev;
+  return errs;
+}
+
+// ── PORTFOLIO (tokens détenus, hors Aave) ────────────────
+async function fetchWalletPortfolio(w) {
+  const src = PORTFOLIO_SOURCES[w.chain];
+  if (!src) return { tokens: [], unsupported: true };
+  if (src.type === 'etherscan') return { tokens: await fetchEthereumTokensViaEtherscan(w.address) };
+  if (src.type === 'blockscout') return { tokens: await fetchBlockscoutTokens(w.address, src) };
+  if (src.type === 'solana') return await fetchSolanaTokens(w.address);
+  return { tokens: [], unsupported: true };
+}
+
+async function fetchBlockscoutTokens(address, src) {
+  const list = [];
+  try {
+    const addrRes = await fetch(`${src.base}/api/v2/addresses/${address}`);
+    if (addrRes.ok) {
+      const addrData = await addrRes.json();
+      const nativeBal = addrData.coin_balance ? Number(addrData.coin_balance) / 1e18 : 0;
+      const nativePrice = addrData.exchange_rate ? Number(addrData.exchange_rate) : 0;
+      if (nativeBal > 0.000001) list.push({ symbol: src.native, name: src.native, balance: nativeBal, price: nativePrice, diff: null, icon: iconForSymbol(src.native) });
+    }
+  } catch { /* solde natif optionnel : on continue même si ça échoue */ }
+
+  const tbRes = await fetch(`${src.base}/api/v2/addresses/${address}/token-balances`);
+  if (!tbRes.ok) throw new Error(`HTTP ${tbRes.status}`);
+  const tbData = await tbRes.json();
+  (Array.isArray(tbData) ? tbData : []).forEach(item => {
+    const t = item.token || {};
+    if (!t.symbol) return;
+    const decimals = parseInt(t.decimals || '18', 10);
+    const raw = item.value ?? item.balance ?? '0';
+    const balance = Number(raw) / Math.pow(10, decimals);
+    const price = t.exchange_rate ? Number(t.exchange_rate) : 0;
+    if (balance > 0.000001) list.push({ symbol: t.symbol, name: t.name || t.symbol, balance, price, diff: null, icon: iconForSymbol(t.symbol) || t.icon_url || null });
+  });
+  return list;
+}
+
+// CoinGecko limite désormais les prix par adresse de contrat à UNE seule adresse par
+// requête sur le tier gratuit (confirmé en usage réel : "Number of contract addresses
+// in the request exceeds the allowed limit of 1 contract address" — HTTP 400, pas un
+// rate-limit passager). On fait donc un appel par adresse, avec une petite pause entre
+// chaque pour rester sous la limite de requêtes/minute ; l'échec d'un jeton n'empêche
+// pas les autres d'être pricés.
+async function fetchTokenPricesByContract(platform, addresses) {
+  const result = {};
+  for (const addr of addresses) {
+    try {
+      const r = await fetch(`https://api.coingecko.com/api/v3/simple/token_price/${platform}?contract_addresses=${addr}&vs_currencies=usd&include_24hr_change=true`);
+      if (r.ok) {
+        const d = await r.json();
+        const entry = d[addr.toLowerCase()] || d[addr];
+        if (entry) result[addr.toLowerCase()] = { usd: entry.usd || 0, diff: entry.usd_24h_change ?? null };
+      }
+    } catch { /* prix de ce jeton optionnel : on continue avec les autres */ }
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return result;
+}
+
+async function solanaRpc(method, params) {
+  let lastErr;
+  for (const url of SOLANA_RPCS) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message || 'erreur RPC Solana');
+      return data.result;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+// Solana : pas d'Aave (aucun marché de prêt Aave n'existe sur Solana — seul le token
+// $AAVE y circule, ponté, comme n'importe quel jeton). On ne suit donc que le portefeuille.
+// Solde SOL natif uniquement — les jetons SPL ont été retirés à la demande de
+// l'utilisateur (pas besoin, et getTokenAccountsByOwner était de toute façon une
+// source de plantages récurrente sur les RPC publics gratuits).
+async function fetchSolanaTokens(address) {
+  const balResult = await solanaRpc('getBalance', [address]);
+  const solBalance = (balResult && typeof balResult.value === 'number' ? balResult.value : 0) / 1e9;
+
+  let solPrice = 0, solDiff = null;
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true');
+    if (r.ok) {
+      const d = await r.json();
+      if (d.solana) { solPrice = d.solana.usd || 0; solDiff = d.solana.usd_24h_change ?? null; }
+    }
+  } catch { /* prix SOL optionnel */ }
+
+  const list = [];
+  if (solBalance > 0.000001) list.push({ symbol: 'SOL', name: 'Solana', balance: solBalance, price: solPrice, diff: solDiff, icon: iconForSymbol('SOL') });
+  return { tokens: list };
+}
+
+// Ethereum via Etherscan V2 (clé personnelle) : remplace Ethplorer, dont la clé
+// partagée "freekey" se faisait fréquemment rate-limiter (429) en usage réel. Il n'y
+// a pas d'endpoint "solde de tous les tokens" au tier gratuit Etherscan (Pro requis),
+// donc on reconstruit les soldes actuels à partir de l'historique complet des
+// transferts ERC-20 (tokentx, gratuit). Prix via CoinGecko (par adresse de contrat).
+async function fetchEthereumTokensViaEtherscan(address) {
+  const key = cryptoState.etherscanKey;
+  if (!key) throw new Error("clé API Etherscan requise (champ dédié en haut de page — gratuite sur etherscan.io)");
+  const base = 'https://api.etherscan.io/v2/api';
+  const chainId = 1;
+
+  const balRes = await fetch(`${base}?chainid=${chainId}&module=account&action=balance&address=${address}&apikey=${encodeURIComponent(key)}`);
+  const balData = await balRes.json();
+  if (balData.status !== '1') throw new Error(balData.result || balData.message || 'erreur API Etherscan (solde)');
+  const ethBalance = Number(balData.result || 0) / 1e18;
+
+  const txRes = await fetch(`${base}?chainid=${chainId}&module=account&action=tokentx&address=${address}&sort=asc&apikey=${encodeURIComponent(key)}`);
+  const txData = await txRes.json();
+  if (txData.status !== '1' && txData.message !== 'No transactions found') throw new Error(txData.result || txData.message || 'erreur API Etherscan (transferts)');
+
+  const addrLower = address.toLowerCase();
+  const balances = {};
+  (txData.result || []).forEach(tx => {
+    const c = (tx.contractAddress || '').toLowerCase();
+    if (!c) return;
+    if (!balances[c]) balances[c] = { symbol: tx.tokenSymbol, name: tx.tokenName, decimals: parseInt(tx.tokenDecimal || '18', 10), raw: 0n };
+    let val = 0n;
+    try { val = BigInt(tx.value); } catch { return; }
+    if (tx.to && tx.to.toLowerCase() === addrLower) balances[c].raw += val;
+    if (tx.from && tx.from.toLowerCase() === addrLower) balances[c].raw -= val;
+  });
+  // Un vrai transfert d'ETH n'est jamais un événement ERC-20 "Transfer" (tokentx ne
+  // liste que ça) : tout jeton qui se prétend "ETH" ou "ETHEREUM" ici est donc à coup
+  // sûr un faux qui usurpe le nom — arnaque courante par airdrop de jeton piégé. On
+  // l'exclut plutôt que de risquer de l'afficher comme s'il s'agissait du vrai solde.
+  const contracts = Object.keys(balances).filter(c => {
+    const sym = (balances[c].symbol || '').trim().toUpperCase();
+    return balances[c].raw > 0n && sym !== 'ETH' && sym !== 'ETHEREUM';
+  });
+
+  let ethPrice = 0, ethDiff = null;
+  const priceByContract = {};
+  await Promise.all([
+    (async () => {
+      try {
+        const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd&include_24hr_change=true');
+        if (r.ok) { const d = await r.json(); if (d.ethereum) { ethPrice = d.ethereum.usd || 0; ethDiff = d.ethereum.usd_24h_change ?? null; } }
+      } catch { /* prix ETH optionnel */ }
+    })(),
+    (async () => {
+      if (!contracts.length) return;
+      Object.assign(priceByContract, await fetchTokenPricesByContract('ethereum', contracts));
+    })(),
+  ]);
+
+  const list = [];
+  if (ethBalance > 0.000001) list.push({ symbol: 'ETH', name: 'Ethereum', balance: ethBalance, price: ethPrice, diff: ethDiff, icon: iconForSymbol('ETH') });
+  contracts.forEach(c => {
+    const b = balances[c];
+    const balance = Number(b.raw) / Math.pow(10, b.decimals);
+    if (balance <= 0.000001) return;
+    const p = priceByContract[c];
+    list.push({ symbol: b.symbol || '?', name: b.name || b.symbol || '?', balance, price: p ? p.usd : 0, diff: p ? p.diff : null, icon: iconForSymbol(b.symbol) });
+  });
+  return list;
+}
+
+function allTokenRows() {
+  const out = [];
+  cryptoState.wallets.forEach(w => {
+    const d = cryptoState.lastData[w.id];
+    if (!d) return;
+    (d.tokens || []).forEach(t => out.push(Object.assign({}, t, { chain: w.chain })));
+  });
+  cryptoState.manualAave.forEach(m => {
+    (m.collateralAssets || []).forEach(a => {
+      const p = cryptoState.aaveAssetPrices[a.symbol.toUpperCase()];
+      out.push({ symbol: a.symbol, name: a.symbol, balance: a.quantity, price: p ? p.usd : 0, diff: p ? p.diff : null, icon: iconForSymbol(a.symbol), chain: 'aavev4' });
+    });
+  });
+  cryptoState.manualTokens.forEach(t => {
+    const p = cryptoState.aaveAssetPrices[t.symbol.toUpperCase()];
+    out.push({ symbol: t.symbol, name: t.label ? `${t.symbol} (${t.label})` : t.symbol, balance: t.quantity, price: p ? p.usd : 0, diff: p ? p.diff : null, icon: iconForSymbol(t.symbol), chain: 'manual' });
+  });
+  return out.sort((a, b) => (b.balance * b.price) - (a.balance * a.price));
+}
+
+function unsupportedChains() {
+  const chains = new Set();
+  cryptoState.wallets.forEach(w => {
+    const d = cryptoState.lastData[w.id];
+    if (d && d.tokensUnsupported) chains.add(CHAIN_NAMES[w.chain] || w.chain);
+  });
+  return [...chains];
+}
+
+// P&L agrégé sur toutes les lignes (wallets + collatéral Aave), pour tout endroit
+// qui a besoin de la performance globale (résumé portefeuille + total général).
+function computePortfolioPL() {
+  const tokens = allTokenRows();
+  let totalValue = 0, totalPL = 0, totalCostKnown = 0;
+  tokens.forEach(t => {
+    const value = t.balance * t.price;
+    totalValue += value;
+    const cb = cryptoState.costBasis[`${t.chain}:${t.symbol}`];
+    if (cb && cb.avgPrice > 0) {
+      const cost = t.balance * cb.avgPrice;
+      totalPL += value - cost;
+      totalCostKnown += cost;
+    }
+  });
+  return { totalValue, totalPL, totalCostKnown };
+}
+
+function renderPortfolio() {
+  const tokens = allTokenRows();
+  let totalValue = 0, totalPL = 0, totalCostKnown = 0;
+  const dustHidden = { count: 0 };
+  const rows = tokens.map(t => {
+    const value = t.balance * t.price;
+    totalValue += value;
+    const cbKey = `${t.chain}:${t.symbol}`;
+    const cb = cryptoState.costBasis[cbKey];
+    let plHtml;
+    if (cb && cb.avgPrice > 0) {
+      const cost = t.balance * cb.avgPrice;
+      const pl = value - cost;
+      totalPL += pl;
+      totalCostKnown += cost;
+      const plPct = cost > 0 ? (pl / cost * 100) : 0;
+      const cls = pl >= 0 ? 'good' : 'danger';
+      plHtml = `<div class="token-pl ${cls}" onclick="promptCostBasis('${cbKey}')">${pl >= 0 ? '+' : ''}${fmtUsd(pl)} (${pl >= 0 ? '+' : ''}${plPct.toFixed(1)}%)</div>`;
+    } else {
+      plHtml = `<div class="token-pl-set" onclick="promptCostBasis('${cbKey}')">+ définir prix d'achat</div>`;
+    }
+    if (cryptoState.hideDust !== false && value < 1) { dustHidden.count++; return ''; }
+    const diffHtml = (t.diff !== null && t.diff !== undefined && !isNaN(t.diff))
+      ? `<span class="token-diff ${Number(t.diff) >= 0 ? 'good' : 'danger'}">${Number(t.diff) >= 0 ? '+' : ''}${Number(t.diff).toFixed(1)}%</span>` : '';
+    const chainName = CHAIN_NAMES[t.chain] || t.chain;
+    const chainColor = CHAIN_COLORS[t.chain] || 'var(--muted)';
+    const initials = (t.symbol || '?').slice(0, 3).toUpperCase();
+    const iconSafe = t.icon || fallbackIconForSymbol(t.symbol);
+    const fallback = fallbackIconForSymbol(t.symbol);
+    const iconHtml = iconSafe
+      ? `<img src="${iconSafe}" alt="" data-fallback="${(fallback && fallback !== iconSafe) ? fallback : ''}" data-initials="${initials.replace(/"/g, '')}" onerror="handleIconError(this)">`
+      : initials;
+    return `<div class="token-row">
+      <div class="token-icon-wrap">
+        <div class="token-icon">${iconHtml}</div>
+        <div class="token-chain-badge" style="background:${chainColor}" title="${chainName}"></div>
+      </div>
+      <div class="token-main">
+        <div class="token-name-row">
+          <span class="token-symbol">${t.name || t.symbol}</span>
+        </div>
+        <div class="token-price-row">${fmtPrice(t.price)} ${diffHtml}</div>
+      </div>
+      <div class="token-vals">
+        <div class="token-value">${fmtUsd(value)}</div>
+        <div class="token-qty">${trimNum(t.balance)} ${t.symbol}</div>
+        ${plHtml}
+      </div>
+    </div>`;
+  }).join('');
+
+  const unsupported = unsupportedChains();
+  const unsupportedNote = unsupported.length
+    ? `<div class="crypto-note">Détection de tokens indisponible pour l'instant sur : ${unsupported.join(', ')} — seule la position Aave y est suivie.</div>` : '';
+  const dustNote = dustHidden.count
+    ? `<div class="crypto-note">${dustHidden.count} token${dustHidden.count > 1 ? 's' : ''} de moins de 1 $ masqué${dustHidden.count > 1 ? 's' : ''} (inclus dans le total).</div>` : '';
+
+  const rowsOrEmpty = tokens.length ? (rows || '<div class="log-empty">Tout est masqué (tokens de moins de 1 $).</div>') : '<div class="log-empty">Aucun token détecté.</div>';
+  document.getElementById('tokenList').innerHTML = rowsOrEmpty + dustNote + unsupportedNote;
+  document.getElementById('portfolioValue').textContent = fmtUsd(totalValue);
+  const plEl = document.getElementById('portfolioPL');
+  if (!cryptoState.wallets.length) {
+    plEl.textContent = 'Ajoute un wallet pour commencer.';
+    plEl.className = 'gauge-val-sub muted';
+  } else if (totalCostKnown > 0) {
+    const pct = totalPL / totalCostKnown * 100;
+    plEl.textContent = `${totalPL >= 0 ? '+' : ''}${fmtUsd(totalPL)} (${totalPL >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+    plEl.className = 'gauge-val-sub-lg ' + (totalPL >= 0 ? 'good' : 'danger');
+  } else {
+    plEl.textContent = "Clique sur \"+ définir prix d'achat\" sous un token pour voir sa plus-value latente.";
+    plEl.className = 'gauge-val-sub muted';
+  }
+  updateGrandTotal();
+}
+
+function promptCostBasis(cbKey) {
+  const symbol = cbKey.split(':')[1];
+  const cur = cryptoState.costBasis[cbKey];
+  const val = prompt(`Prix d'achat moyen pour 1 ${symbol} (en $) :`, cur ? cur.avgPrice : '');
+  if (val === null) return;
+  const num = parseFloat(String(val).replace(',', '.'));
+  if (isNaN(num) || num < 0) { alert('Valeur invalide.'); return; }
+  if (num === 0) delete cryptoState.costBasis[cbKey];
+  else cryptoState.costBasis[cbKey] = { avgPrice: num };
+  saveCrypto(cryptoState);
+  renderPortfolio();
+}
+
+function renderAave() {
+  const el = document.getElementById('aaveCard');
+
+  const manualBlocks = cryptoState.manualAave.map(m => {
+    const collateralVal = manualAaveCollateralValue(m);
+    const net = collateralVal - m.totalDebt;
+    let hfDisplay = 'n/a', hfColor = 'var(--muted)';
+    if (m.healthFactor !== null && m.healthFactor !== undefined && !isNaN(m.healthFactor)) {
+      hfDisplay = m.healthFactor.toFixed(2);
+      hfColor = m.healthFactor >= 1.5 ? 'var(--good)' : m.healthFactor >= 1.1 ? 'var(--warn)' : 'var(--danger)';
+    }
+    const sourceNote = m.sourceAddress
+      ? `emprunté + health factor lus on-chain à ${m.onchainUpdatedAt ? new Date(m.onchainUpdatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '…'}`
+      : `saisie manuelle, ${new Date(m.updatedAt).toLocaleDateString('fr-FR')}`;
+    const assetsNote = m.collateralAssets && m.collateralAssets.length
+      ? `<div class="crypto-note" style="margin-top:0">${m.collateralAssets.map(a => `${a.quantity} ${a.symbol}`).join(' + ')} — au prix du marché, visible aussi dans "Portefeuille" ci-dessus</div>` : '';
+    return `<div class="aave-block">
+      <div class="aave-block-title">${m.label} · ${sourceNote}</div>
+      ${assetsNote}
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--good)">${fmtUsd(collateralVal)}</div>
+          <div class="stat-label">Fourni (collatéral)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--danger)">${fmtUsd(m.totalDebt)}</div>
+          <div class="stat-label">Emprunté</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">${fmtUsd(net)}</div>
+          <div class="stat-label">Valeur nette</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:${hfColor}">${hfDisplay}</div>
+          <div class="stat-label">Health factor</div>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  el.innerHTML = manualBlocks.length
+    ? manualBlocks.join('')
+    : '<div class="log-empty">Aucune position Aave ajoutée pour l\'instant.</div>';
+  updateGrandTotal();
+}
+
+function updateGrandTotal() {
+  // allTokenRows() inclut déjà les actifs Aave au format "par actif" (nouveau format) —
+  // on n'ajoute ici que les anciennes entrées au format "montant fixe" (rétrocompat),
+  // pour ne pas compter deux fois le même collatéral. La dette est toujours à part.
+  const legacyCollateralVal = cryptoState.manualAave.reduce((s, m) => {
+    return s + ((m.collateralAssets && m.collateralAssets.length) ? 0 : manualAaveCollateralValue(m));
+  }, 0);
+  const debtTotal = cryptoState.manualAave.reduce((s, m) => s + m.totalDebt, 0);
+  const { totalValue, totalPL, totalCostKnown } = computePortfolioPL();
+  const el = document.getElementById('grandTotal');
+  if (el) el.textContent = fmtUsd(totalValue + legacyCollateralVal - debtTotal);
+  const plEl = document.getElementById('grandTotalPL');
+  if (plEl) {
+    if (totalCostKnown > 0) {
+      const pct = totalPL / totalCostKnown * 100;
+      plEl.textContent = `performance : ${totalPL >= 0 ? '+' : ''}${fmtUsd(totalPL)} (${totalPL >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+      plEl.className = 'gauge-val-sub-lg ' + (totalPL >= 0 ? 'good' : 'danger');
+    } else {
+      plEl.textContent = '';
+    }
+  }
+}
+
+// ── AAVE V4 ───────────────────────────────────────────────
+function manualAaveId() { return 'ma_' + Math.random().toString(36).slice(2, 9); }
+
+let pendingCollateralAssets = [];
+
+function addPendingCollateralAsset() {
+  const symbol = document.getElementById('collateralAssetSymbol').value.trim().toUpperCase();
+  const qty = parseFloat(document.getElementById('collateralAssetQty').value.replace(',', '.'));
+  if (!symbol) { alert('Renseigne un symbole (ex : WBTC).'); return; }
+  if (isNaN(qty) || qty <= 0) { alert('Quantité invalide.'); return; }
+  pendingCollateralAssets.push({ symbol, quantity: qty });
+  document.getElementById('collateralAssetSymbol').value = '';
+  document.getElementById('collateralAssetQty').value = '';
+  renderPendingCollateralList();
+}
+
+function removePendingCollateralAsset(i) {
+  pendingCollateralAssets.splice(i, 1);
+  renderPendingCollateralList();
+}
+
+function renderPendingCollateralList() {
+  const el = document.getElementById('pendingCollateralList');
+  el.innerHTML = pendingCollateralAssets.map((a, i) => `
+    <div class="wallet-chip">
+      <span class="wallet-chip-chain">${a.symbol}</span>
+      <span class="wallet-chip-addr">qté ${a.quantity}</span>
+      <button class="wallet-chip-del" onclick="removePendingCollateralAsset(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function renderAaveSourceWalletOptions() {
+  const el = document.getElementById('aaveSourceWallet');
+  const current = el.value;
+  const ethWallets = cryptoState.wallets.filter(w => w.chain === 'ethereum');
+  el.innerHTML = '<option value="">Aucun wallet lié (saisie 100% manuelle)</option>' +
+    ethWallets.map(w => `<option value="${w.address}">${shortAddr(w.address)}</option>`).join('');
+  if (ethWallets.some(w => w.address === current)) el.value = current;
+}
+
+function addManualAave() {
+  const label = document.getElementById('aaveLabel').value.trim() || 'Aave V4';
+  const sourceAddress = document.getElementById('aaveSourceWallet').value || null;
+  if (!pendingCollateralAssets.length) { alert('Ajoute au moins un actif en collatéral (symbole + quantité) avant d\'enregistrer.'); return; }
+  const debtRaw = document.getElementById('aaveDebt').value.trim();
+  const debt = debtRaw ? parseFloat(debtRaw.replace(',', '.')) : 0;
+  const hfRaw = document.getElementById('aaveHF').value.trim();
+  const hf = hfRaw ? parseFloat(hfRaw.replace(',', '.')) : null;
+  if (isNaN(debt) || debt < 0) { alert('Montant "Emprunté" invalide.'); return; }
+  cryptoState.manualAave.push({
+    id: manualAaveId(), label, collateralAssets: pendingCollateralAssets.slice(),
+    totalDebt: debt, healthFactor: hf, sourceAddress, updatedAt: Date.now(),
+  });
+  saveCrypto(cryptoState);
+  pendingCollateralAssets = [];
+  document.getElementById('aaveLabel').value = '';
+  document.getElementById('aaveDebt').value = '';
+  document.getElementById('aaveHF').value = '';
+  renderPendingCollateralList();
+  renderManualAaveList();
+  renderAave();
+  fetchAaveAssetPrices().then(() => { renderPortfolio(); renderAave(); });
+  if (sourceAddress) refreshOnchainAavePositions().then(() => { renderAave(); renderManualAaveList(); });
+}
+
+// Valeur du collatéral d'une position Aave, au prix du marché actuel.
+// Rétrocompatible avec l'ancien format (un simple montant fixe "totalCollateral").
+function manualAaveCollateralValue(m) {
+  if (m.collateralAssets && m.collateralAssets.length) {
+    return m.collateralAssets.reduce((s, a) => {
+      const p = cryptoState.aaveAssetPrices[a.symbol.toUpperCase()];
+      return s + a.quantity * (p ? p.usd : 0);
+    }, 0);
+  }
+  return m.totalCollateral || 0;
+}
+
+async function fetchAaveAssetPrices() {
+  const symbols = new Set();
+  cryptoState.manualAave.forEach(m => (m.collateralAssets || []).forEach(a => symbols.add(a.symbol.toUpperCase())));
+  cryptoState.manualTokens.forEach(t => symbols.add(t.symbol.toUpperCase()));
+  if (!symbols.size) return;
+  const symbolList = [...symbols];
+  const ids = symbolList.map(s => SYMBOL_TO_COINGECKO_ID[s] || s.toLowerCase());
+  try {
+    const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    const bySymbol = {};
+    symbolList.forEach((s, i) => {
+      const priced = d[ids[i]];
+      if (priced) bySymbol[s] = { usd: priced.usd || 0, diff: priced.usd_24h_change ?? null };
+    });
+    cryptoState.aaveAssetPrices = Object.assign({}, cryptoState.aaveAssetPrices, bySymbol);
+    saveCrypto(cryptoState);
+  } catch { /* on garde les derniers prix connus en cache si l'appel échoue */ }
+}
+
+function removeManualAave(id) {
+  cryptoState.manualAave = cryptoState.manualAave.filter(m => m.id !== id);
+  saveCrypto(cryptoState);
+  renderManualAaveList();
+  renderAave();
+  renderPortfolio();
+}
+
+function renderManualAaveList() {
+  const el = document.getElementById('manualAaveList');
+  if (!cryptoState.manualAave.length) { el.innerHTML = ''; return; }
+  el.innerHTML = cryptoState.manualAave.map(m => `
+    <div class="wallet-chip">
+      <span class="wallet-chip-chain">${m.label}</span>
+      <span class="wallet-chip-addr">net ${fmtUsd(manualAaveCollateralValue(m) - m.totalDebt)}</span>
+      <button class="wallet-chip-del" onclick="removeManualAave('${m.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+// ── JETONS AJOUTÉS MANUELLEMENT (chaînes non supportées) ─
+function manualTokenId() { return 'mt_' + Math.random().toString(36).slice(2, 9); }
+
+function addManualToken() {
+  const symbol = document.getElementById('manualTokenSymbol').value.trim().toUpperCase();
+  const qty = parseFloat(document.getElementById('manualTokenQty').value.replace(',', '.'));
+  const label = document.getElementById('manualTokenLabel').value.trim();
+  if (!symbol) { alert('Renseigne un symbole (ex : DOGE).'); return; }
+  if (isNaN(qty) || qty <= 0) { alert('Quantité invalide.'); return; }
+  cryptoState.manualTokens.push({ id: manualTokenId(), symbol, quantity: qty, label });
+  saveCrypto(cryptoState);
+  document.getElementById('manualTokenSymbol').value = '';
+  document.getElementById('manualTokenQty').value = '';
+  document.getElementById('manualTokenLabel').value = '';
+  renderManualTokensList();
+  fetchAaveAssetPrices().then(() => renderPortfolio());
+}
+
+function removeManualToken(id) {
+  cryptoState.manualTokens = cryptoState.manualTokens.filter(t => t.id !== id);
+  saveCrypto(cryptoState);
+  renderManualTokensList();
+  renderPortfolio();
+}
+
+function renderManualTokensList() {
+  const el = document.getElementById('manualTokensList');
+  if (!cryptoState.manualTokens.length) { el.innerHTML = ''; return; }
+  el.innerHTML = cryptoState.manualTokens.map(t => `
+    <div class="wallet-chip">
+      <span class="wallet-chip-chain">${t.symbol}</span>
+      <span class="wallet-chip-addr">${trimNum(t.quantity)}${t.label ? ' · ' + t.label : ''}</span>
+      <button class="wallet-chip-del" onclick="removeManualToken('${t.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+// ── AAVE V4 ON-CHAIN ──────────────────────────────────────
+// Adresse du "Main Spoke" Aave V4 sur Ethereum, vérifiée dans le registre officiel
+// aave-dao/aave-address-book (AaveV4EthereumSpokes.MAIN_SPOKE).
+const AAVE_V4_MAIN_SPOKE = '0x94e7A5dCbE816e498b89aB752661904E2F56c485';
+const AAVE_V4_RPC = 'https://ethereum.publicnode.com';
+
+// Lit la position Aave V4 d'une adresse directement sur le contrat Main Spoke.
+// Le health factor (÷1e18) est documenté et fiable. Les deux autres champs ne le
+// sont PAS malgré leurs noms : "totalCollateralValue" et "totalDebtValueRay" ne
+// suivent pas une échelle standard documentée par Aave. Facteurs déduits par
+// recoupement empirique avec les vrais chiffres pro.aave.com (validé à plusieurs
+// reprises, écart <1% à chaque fois) :
+//   - collatéral : ÷1e26 (WAD 1e18 × prix oracle 1e8, non renormalisé)
+//   - dette      : ÷1e53 (le nom "Ray" est trompeur — ce n'est pas juste ÷1e27 :
+//     une première version l'a supposé et a produit un montant emprunté aberrant
+//     de plusieurs centaines de sextillions de dollars une fois testée en usage
+//     réel automatisé ; ÷1e53 = WAD(1e18) × prix(1e8) × RAY(1e27) correspond
+//     exactement aux vrais chiffres)
+// À revoir si le protocole Aave V4 change son unité de compte interne.
+async function fetchAaveV4Position(address) {
+  if (typeof ethers === 'undefined') throw new Error("librairie on-chain indisponible (bloquée hors-ligne ?)");
+  const provider = new ethers.JsonRpcProvider(AAVE_V4_RPC);
+  const abi = ['function getUserAccountData(address user) view returns (uint256 riskPremium, uint256 avgCollateralFactor, uint256 healthFactor, uint256 totalCollateralValue, uint256 totalDebtValueRay, uint256 activeCollateralCount, uint256 borrowCount)'];
+  const spoke = new ethers.Contract(AAVE_V4_MAIN_SPOKE, abi, provider);
+  const res = await spoke.getUserAccountData(address);
+  return {
+    healthFactor: Number(ethers.formatUnits(res.healthFactor, 18)),
+    supplyUsd: Number(res.totalCollateralValue) / 1e26,
+    borrowUsd: Number(res.totalDebtValueRay) / 1e53,
+    activeCollateralCount: Number(res.activeCollateralCount),
+    borrowCount: Number(res.borrowCount),
+  };
+}
+
+function fmtUsd(n) {
+  if (n === null || n === undefined || isNaN(n)) return '$0';
+  const abs = Math.abs(n);
+  const opts = abs >= 1000 ? { maximumFractionDigits: 0 } : { maximumFractionDigits: 2 };
+  return '$' + n.toLocaleString('en-US', opts);
+}
+function fmtPrice(n) {
+  if (n === null || n === undefined || isNaN(n) || n === 0) return '$0';
+  const abs = Math.abs(n);
+  if (abs >= 1) return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return '$' + n.toPrecision(3).replace(/0+$/, '').replace(/\.$/, '');
+}
+function trimNum(n) {
+  if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (n >= 1) return (Math.round(n * 10000) / 10000).toString();
+  return n.toPrecision(4);
+}
+
+// (fonction de pré-remplissage retirée : elle contenait des données financières
+// personnelles codées en dur, à ne pas garder dans un dépôt public)
+function seedInitialData() {}
+function seedAaveIfPossible() {}
+
+// ── SERVICE WORKER (PWA offline) ─────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => console.log('SW registered'))
+      .catch(e => console.log('SW error', e));
+  });
+}
+
+// ── INIT ─────────────────────────────────────────────────
+seedInitialData();
+renderSettings();
+renderManualAaveList();
+renderAave();
+if (cryptoState.wallets.length) { refreshCrypto(); startAutoRefresh(); }
+</script>
+</body>
+</html>

@@ -847,10 +847,13 @@ function renderWeekAvgs() {
   const data = load();
   const today = todayKey();
 
+  const firstKey = Object.keys(data).sort()[0] || today;
+
   function weekStats(keys) {
     let totCal = 0, zeros = 0, logged = 0;
     keys.forEach(k => {
-      if (k > today) return;
+      if (k > today || k < firstKey) return;
+      if (k === today && !(data[k]?.entries||[]).length) return;
       logged++;
       const entries = (data[k]||{}).entries||[];
       const cal = entries.reduce((s,e)=>s+e.cal,0);
@@ -869,12 +872,12 @@ function renderWeekAvgs() {
     <div class="week-avg-card">
       <div class="week-avg-label">Semaine courante</div>
       <div class="week-avg-val">${cur.avgCal} kcal/j</div>
-      <div class="week-avg-sub">${cur.zeros} jour${cur.zeros>1?'s':''} zéro · ${cur.logged} j loggés</div>
+      <div class="week-avg-sub">${cur.zeros} jour${cur.zeros>1?'s':''} zéro · ${cur.logged} j comptés</div>
     </div>
     <div class="week-avg-card">
       <div class="week-avg-label">Semaine précédente</div>
       <div class="week-avg-val">${prev.avgCal} kcal/j</div>
-      <div class="week-avg-sub">${prev.zeros} jour${prev.zeros>1?'s':''} zéro · ${prev.logged} j loggés</div>
+      <div class="week-avg-sub">${prev.zeros} jour${prev.zeros>1?'s':''} zéro · ${prev.logged} j comptés</div>
     </div>
   `;
 }
@@ -906,36 +909,19 @@ function renderStats() {
     return e.reduce((s,x)=>s+x.cal,0) <= QUOTA_ALCOOL;
   }).length;
 
-  // Jours zéro : jours loggés avec 0 consommation ou sans entrée (passés, hors aujourd'hui si rien saisi)
-  let totalZero = 0;
-  keys.forEach(k => {
-    if (k === today) return; // exclure aujourd'hui si rien saisi encore
-    const e = data[k]?.entries||[];
-    if (e.length === 0) totalZero++;
-  });
-  // ajouter aujourd'hui si loggé et zéro
-  const todayEntries = (data[today]||{}).entries||[];
-  if (data[today] && todayEntries.length === 0) totalZero++;
-
-  // Jours zéro sur les 14 derniers jours (hors aujourd'hui si rien saisi)
-  let zero14 = 0;
-  for (let i = 1; i <= 14; i++) {
-    const d = new Date(); d.setDate(d.getDate()-i);
-    const k = d.toISOString().slice(0,10);
-    const e = (data[k]||{}).entries||[];
-    if (!data[k] || e.length === 0) zero14++;
-  }
-
-  // Série en cours : jours zéro consécutifs en remontant depuis hier
-  let streak = 0;
+  // Jours zéro : du premier jour saisi à hier (aujourd'hui ne compte pas tant que rien n'est saisi)
+  const pastZero = [];
   for (let i = 1; ; i++) {
     const d = new Date(); d.setDate(d.getDate()-i);
     const k = d.toISOString().slice(0,10);
-    const e = (data[k]||{}).entries||[];
-    if (!data[k] || e.length === 0) { streak++; }
-    else break;
-    if (i > 365) break;
+    if (k < keys[0]) break;
+    pastZero.push(!(data[k]?.entries||[]).length);
   }
+  const totalZero = pastZero.filter(Boolean).length;
+  const zero14 = pastZero.slice(0,14).filter(Boolean).length;
+  const firstDrink = pastZero.indexOf(false);
+  const todayHasDrink = !!(data[today]?.entries||[]).length;
+  const streak = todayHasDrink ? 0 : (firstDrink === -1 ? pastZero.length : firstDrink);
 
   document.getElementById('statsGrid').innerHTML = `
     <div class="stat-card">
@@ -977,14 +963,14 @@ function buildCSV(days) {
   let keys = Object.keys(data).sort();
   if (days > 0) {
     const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - days);
+    cutoff.setDate(cutoff.getDate() - (days - 1)); // aujourd'hui compte dans la période
     const cutoffKey = cutoff.toISOString().slice(0,10);
     keys = keys.filter(k => k >= cutoffKey);
   }
   if (keys.length === 0) return 'Aucune donnée pour cette période.';
 
   let lines = [
-    `SUIVI ALCOOL — Billy (${PROFIL.age} ans, ${PROFIL.poids}kg, ${PROFIL.taille/100}m80) — export ${new Date().toLocaleDateString('fr-FR')}`,
+    `SUIVI ALCOOL — Billy (${PROFIL.age} ans, ${PROFIL.poids}kg, ${Math.floor(PROFIL.taille/100)}m${PROFIL.taille%100}) — export ${new Date().toLocaleDateString('fr-FR')}`,
     '',
     'Date,Total_kcal,Nb_verres,Unités,Détail'
   ];

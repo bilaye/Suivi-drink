@@ -1,4 +1,4 @@
-const CACHE_NAME = 'suivi-alcool-v4';
+const CACHE_NAME = 'suivi-alcool-v5';
 const ASSETS = [
   './',
   './index.html',
